@@ -1,0 +1,6 @@
+{
+  "name": "Number Sorter",
+  "description": "An interactive drag-and-drop application for sorting colorful numbered cubes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
