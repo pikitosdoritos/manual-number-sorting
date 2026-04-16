@@ -36,6 +36,7 @@ export default function App() {
   const [dragDelta, setDragDelta] = useState<{x: number, y: number} | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
+  const lastDragEndTimeRef = useRef<number>(0);
 
   const [history, setHistory] = useState([initialCubes]);
   const [currentStep, setCurrentStep] = useState(0);
@@ -98,7 +99,7 @@ export default function App() {
     setActiveId(active.id as string);
 
     if (!selectedCubeIds.includes(active.id as string)) {
-      setSelectedCubeIds([]);
+      setSelectedCubeIds([active.id as string]);
     }
 
     setCubes((items) => {
@@ -117,6 +118,7 @@ export default function App() {
     const { active, delta } = event;
     setActiveId(null);
     setDragDelta(null);
+    lastDragEndTimeRef.current = Date.now();
 
     setCubes((items) =>
       items.map((item) => {
@@ -134,6 +136,38 @@ export default function App() {
       })
     );
     setShouldCommit(true);
+  };
+
+  const handleCubeClick = (e: React.MouseEvent, clickedId: string) => {
+    e.stopPropagation();
+    if (Date.now() - lastDragEndTimeRef.current < 150) return; // Prevent click processing immediately after drag
+
+    if (e.shiftKey && selectedCubeIds.length === 1 && selectedCubeIds[0] !== clickedId) {
+      // Swap positions
+      const selectedId = selectedCubeIds[0];
+      setAnimatingCubes([selectedId, clickedId]);
+      setTimeout(() => setAnimatingCubes([]), 300);
+
+      setCubes(prev => {
+        const newCubes = [...prev];
+        const idxSelected = newCubes.findIndex(c => c.id === selectedId);
+        const idxClicked = newCubes.findIndex(c => c.id === clickedId);
+
+        if (idxSelected !== -1 && idxClicked !== -1) {
+          const tempX = newCubes[idxSelected].x;
+          const tempY = newCubes[idxSelected].y;
+
+          newCubes[idxSelected] = { ...newCubes[idxSelected], x: newCubes[idxClicked].x, y: newCubes[idxClicked].y };
+          newCubes[idxClicked] = { ...newCubes[idxClicked], x: tempX, y: tempY };
+        }
+
+        return newCubes;
+      });
+      setShouldCommit(true);
+    } else {
+      // Normal click
+      setSelectedCubeIds([clickedId]);
+    }
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -278,6 +312,7 @@ export default function App() {
                 isAnimating={animatingCubes.includes(cube.id)}
                 isSelected={isSelected}
                 groupDelta={groupDelta}
+                onClick={(e) => handleCubeClick(e, cube.id)}
               />
             );
           })}
@@ -296,7 +331,7 @@ export default function App() {
       </div>
 
       <div className="footer">
-        <div className="hint">Drag fragments anywhere on the table to organize them. Select multiple to auto-arrange.<br/><b>Undo: Ctrl+Z</b> • <b>Redo: Ctrl+Shift+Z</b></div>
+        <div className="hint">Drag fragments anywhere on the table to organize them. Select multiple to auto-arrange.<br/><b>Single Click</b>: Select • <b>Shift+Click</b>: Swap with selected<br/><b>Undo: Ctrl+Z</b> • <b>Redo: Ctrl+Shift+Z</b></div>
         <div className="controls">
           <button className="btn btn-primary" onClick={handleShuffle}>Shuffle</button>
         </div>

@@ -10,9 +10,10 @@ interface DraggableCubeProps {
   isAnimating?: boolean;
   isSelected?: boolean;
   groupDelta?: { x: number; y: number } | null;
+  onClick?: (e: React.MouseEvent) => void;
 }
 
-export function DraggableCube({ id, number, x, y, isAnimating, isSelected, groupDelta }: DraggableCubeProps) {
+export function DraggableCube({ id, number, x, y, isAnimating, isSelected, groupDelta, onClick }: DraggableCubeProps) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id,
   });
@@ -39,6 +40,7 @@ export function DraggableCube({ id, number, x, y, isAnimating, isSelected, group
       style={style}
       {...attributes}
       {...listeners}
+      onClick={onClick}
       className={`cube ${isDragging ? 'active' : ''} ${isSelected ? 'selected' : ''} ${isAnimating ? 'animate-position' : ''}`}
     >
       <span className="number">{number}</span>
