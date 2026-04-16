@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   DndContext,
   KeyboardSensor,
@@ -36,6 +36,54 @@ export default function App() {
   const [dragDelta, setDragDelta] = useState<{x: number, y: number} | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
+
+  const [history, setHistory] = useState([initialCubes]);
+  const [currentStep, setCurrentStep] = useState(0);
+  const [shouldCommit, setShouldCommit] = useState(false);
+
+  useEffect(() => {
+    if (shouldCommit) {
+      setHistory(prev => {
+        const nextHistory = prev.slice(0, currentStep + 1);
+        nextHistory.push(cubes);
+        return nextHistory;
+      });
+      setCurrentStep(s => s + 1);
+      setShouldCommit(false);
+    }
+  }, [shouldCommit, cubes, currentStep]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const isCmdOrCtrl = e.metaKey || e.ctrlKey;
+      if (isCmdOrCtrl && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          // Redo
+          if (currentStep < history.length - 1) {
+            const nextStep = currentStep + 1;
+            setCurrentStep(nextStep);
+            setCubes(history[nextStep]);
+            setSelectedCubeIds([]);
+            setAnimatingCubes(history[nextStep].map(c => c.id));
+            setTimeout(() => setAnimatingCubes([]), 300);
+          }
+        } else {
+          // Undo
+          if (currentStep > 0) {
+            const prevStep = currentStep - 1;
+            setCurrentStep(prevStep);
+            setCubes(history[prevStep]);
+            setSelectedCubeIds([]);
+            setAnimatingCubes(history[prevStep].map(c => c.id));
+            setTimeout(() => setAnimatingCubes([]), 300);
+          }
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [currentStep, history]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -85,6 +133,7 @@ export default function App() {
         return item;
       })
     );
+    setShouldCommit(true);
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -152,6 +201,7 @@ export default function App() {
 
             return newCubes;
           });
+          setShouldCommit(true);
         }
       } else {
         setSelectedCubeIds([]);
@@ -187,6 +237,7 @@ export default function App() {
       x: PADDING + Math.floor(Math.random() * (maxX - PADDING)),
       y: PADDING + Math.floor(Math.random() * (maxY - PADDING))
     })));
+    setShouldCommit(true);
   };
 
   return (
@@ -245,7 +296,7 @@ export default function App() {
       </div>
 
       <div className="footer">
-        <div className="hint">Drag fragments anywhere on the table to organize them. Select multiple to auto-arrange.</div>
+        <div className="hint">Drag fragments anywhere on the table to organize them. Select multiple to auto-arrange.<br/><b>Undo: Ctrl+Z</b> • <b>Redo: Ctrl+Shift+Z</b></div>
         <div className="controls">
           <button className="btn btn-primary" onClick={handleShuffle}>Shuffle</button>
         </div>
